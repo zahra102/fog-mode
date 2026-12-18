@@ -1,6 +1,10 @@
 
 import { useState } from 'react'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+).replace(/\/+$/, '')
+
 function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
   const [status, setStatus] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -25,7 +29,9 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/trains/${encodeURIComponent(trainNumber.trim())}/live?date=${encodeURIComponent(journeyDate)}`
+        `${API_BASE_URL}/api/trains/${encodeURIComponent(
+          trainNumber.trim()
+        )}/live?date=${encodeURIComponent(journeyDate)}`
       )
 
       const result = await response.json()
@@ -37,17 +43,14 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
       const train = result.data
       setStatus(train)
 
-      // Validate service date
       const dateMatches = train.startDate === journeyDate
 
-      // Validate delay, including negative values
       const hasValidDelay =
         train.delayMinutes !== null &&
         train.delayMinutes !== undefined &&
         train.delayMinutes !== '' &&
         Number.isFinite(Number(train.delayMinutes))
 
-      // Validate last updated timestamp
       const timestamp = train.lastUpdatedAt
         ? new Date(train.lastUpdatedAt).getTime()
         : NaN
@@ -61,7 +64,6 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
         ageInMinutes >= 0 &&
         ageInMinutes <= 15
 
-      // Validate live tracking
       const isLive = train.isLive === true
 
       const canApply =
@@ -103,7 +105,6 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
 
   return (
     <section className="rounded-2xl border border-white/10 bg-[#0b1b2b] p-6 shadow-xl">
-
       {/* Header */}
       <div className="mb-5">
         <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400">
@@ -160,7 +161,6 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
       {/* Live Train Information */}
       {status && (
         <div className="mt-6 rounded-xl border border-white/10 bg-[#071321] p-5">
-
           <h3 className="text-lg font-bold text-white">
             {status.trainName || 'Train information'}
           </h3>
@@ -243,7 +243,6 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
         Live information is provided by RailRadar. Data must be recent,
         date-matched and actively tracked before it is applied.
       </p>
-
     </section>
   )
 }

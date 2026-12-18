@@ -8,7 +8,30 @@ dotenv.config()
 const app = express()
 const PORT = process.env.PORT || 5000
 
-app.use(cors())
+// Configure allowed frontend origins.
+// Add your deployed frontend URL to FRONTEND_URL when available.
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  ...(process.env.FRONTEND_URL || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+]
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests without an Origin header (e.g. server-to-server).
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true)
+      }
+
+      return callback(new Error('Origin not allowed by CORS'))
+    },
+  })
+)
+
 app.use(express.json())
 
 // Backend health check
@@ -94,9 +117,15 @@ app.get('/api/trains/:number/live', async (req, res) => {
     }
 
     return res.json(data)
-
   } catch (error) {
     console.error('Live train API error:', error.message)
+
+    if (error.message === 'Origin not allowed by CORS') {
+      return res.status(403).json({
+        success: false,
+        message: 'This frontend origin is not allowed.',
+      })
+    }
 
     return res.status(502).json({
       success: false,
@@ -106,5 +135,5 @@ app.get('/api/trains/:number/live', async (req, res) => {
 })
 
 app.listen(PORT, () => {
-  console.log(`Fog Mode backend running on http://localhost:${PORT}`)
+  console.log(`Fog Mode backend running on port ${PORT}`)
 })
