@@ -1,9 +1,18 @@
+
 export default function DelayInput({ currentDelay, onChange }) {
   const delayColour =
-    currentDelay === 0  ? 'text-green-400'  :
-    currentDelay <= 5   ? 'text-yellow-400' :
-    currentDelay <= 15  ? 'text-orange-400' :
-                          'text-red-400'
+    currentDelay < 0  ? 'text-cyan-400'   :
+    currentDelay === 0 ? 'text-green-400' :
+    currentDelay <= 5  ? 'text-yellow-400' :
+    currentDelay <= 15 ? 'text-orange-400' :
+                         'text-red-400'
+
+  const delayLabel =
+    currentDelay < 0 ? 'Running early' :
+    currentDelay === 0 ? 'On time' :
+                         'Delayed'
+
+  const presets = [-5, -1, 0, 5, 10, 15, 20, 30]
 
   return (
     <div className="card space-y-5">
@@ -15,17 +24,14 @@ export default function DelayInput({ currentDelay, onChange }) {
       <div className="flex items-center justify-center py-4">
         <div className="text-center">
           <span className={`text-6xl font-black tabular-nums ${delayColour}`}>
-            {currentDelay}
+            {currentDelay > 0 ? `+${currentDelay}` : currentDelay}
           </span>
+
           <span className="text-slate-400 text-xl ml-2">min</span>
-          {currentDelay === 0 && (
-            <p className="text-green-400 text-sm mt-1 font-medium">On time</p>
-          )}
-          {currentDelay > 0 && (
-            <p className={`text-sm mt-1 font-medium ${delayColour}`}>
-              Delayed
-            </p>
-          )}
+
+          <p className={`text-sm mt-1 font-medium ${delayColour}`}>
+            {delayLabel}
+          </p>
         </div>
       </div>
 
@@ -33,16 +39,17 @@ export default function DelayInput({ currentDelay, onChange }) {
       <div>
         <input
           type="range"
-          min="0"
+          min="-15"
           max="60"
           step="1"
           className="w-full accent-fog-500 cursor-pointer"
-          value={currentDelay}
+          value={Math.min(60, Math.max(-15, Number(currentDelay) || 0))}
           onChange={e => onChange(Number(e.target.value))}
         />
+
         <div className="flex justify-between text-xs text-slate-600 mt-1">
-          <span>0 min</span>
-          <span>60 min</span>
+          <span>-15 min · Early</span>
+          <span>60 min · Delayed</span>
         </div>
       </div>
 
@@ -51,30 +58,45 @@ export default function DelayInput({ currentDelay, onChange }) {
         <label className="label" htmlFor="delayManual">
           Or enter manually
         </label>
+
         <div className="flex gap-2">
           <input
             id="delayManual"
             type="number"
-            min="0"
+            min="-15"
             max="999"
             className="input-field"
             value={currentDelay}
             onChange={e => {
-              const v = Math.max(0, Number(e.target.value))
-              onChange(v)
+              const value = e.target.value
+
+              if (value === '' || value === '-') {
+                return
+              }
+
+              const parsed = Number(value)
+
+              if (Number.isFinite(parsed)) {
+                onChange(parsed)
+              }
             }}
           />
-          <span className="flex items-center text-slate-400 text-sm px-2">min</span>
+
+          <span className="flex items-center text-slate-400 text-sm px-2">
+            min
+          </span>
         </div>
       </div>
 
       {/* Quick presets */}
       <div>
         <p className="label">Quick presets</p>
+
         <div className="flex flex-wrap gap-2">
-          {[0, 5, 10, 15, 20, 30].map(preset => (
+          {presets.map(preset => (
             <button
               key={preset}
+              type="button"
               onClick={() => onChange(preset)}
               className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-all duration-150
                 ${currentDelay === preset
@@ -82,7 +104,9 @@ export default function DelayInput({ currentDelay, onChange }) {
                   : 'bg-slate-800 border-slate-700 text-slate-400 hover:border-slate-500'
                 }`}
             >
-              {preset === 0 ? 'On time' : `+${preset}`}
+              {preset === 0
+                ? 'On time'
+                : `${preset > 0 ? '+' : ''}${preset}`}
             </button>
           ))}
         </div>
