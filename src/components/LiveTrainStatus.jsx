@@ -10,6 +10,7 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [applied, setApplied] = useState(false)
 
   const fetchLiveStatus = async () => {
     if (!trainNumber?.trim()) {
@@ -26,6 +27,7 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
     setError('')
     setMessage('')
     setStatus(null)
+    setApplied(false)
 
     try {
       const response = await fetch(
@@ -37,7 +39,9 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
       const result = await response.json()
 
       if (!response.ok || !result.success || !result.data) {
-        throw new Error(result.message || 'Unable to fetch train status.')
+        throw new Error(
+          result.message || 'Unable to fetch train status.'
+        )
       }
 
       const train = result.data
@@ -66,24 +70,56 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
 
       const isLive = train.isLive === true
 
-      const canApply =
-        isLive &&
-        dateMatches &&
-        hasValidDelay &&
-        isFresh
+      const isCompleted =
+        String(train.status || '').toLowerCase() === 'completed'
 
-      if (canApply) {
-        onApplyDelay(Number(train.delayMinutes))
+      // Apply only verified, recent information from an actively
+      // running train on the selected service date.
+      if (isCompleted) {
         setMessage(
-          'Live delay successfully applied to the Delay Simulator.'
+          'This train has completed its journey. Its reported delay is historical and will not be applied.'
         )
-      } else {
-        setMessage(
-          'Live delay could not be applied. Check the service date, tracking status, delay and update time.'
-        )
+        return
       }
+
+      if (!dateMatches) {
+        setMessage(
+          'The returned train service date does not match your selected journey date.'
+        )
+        return
+      }
+
+      if (!hasValidDelay) {
+        setMessage(
+          'RailRadar did not return a valid delay value.'
+        )
+        return
+      }
+
+      if (!isFresh) {
+        setMessage(
+          'The live train information is older than 15 minutes or has an invalid update timestamp. The delay was not applied.'
+        )
+        return
+      }
+
+      if (!isLive) {
+        setMessage(
+          'This train is not currently marked as actively tracked. The delay was not applied.'
+        )
+        return
+      }
+
+      onApplyDelay(Number(train.delayMinutes))
+      setApplied(true)
+
+      setMessage(
+        `Live delay of ${Number(train.delayMinutes) > 0 ? '+' : ''}${Number(train.delayMinutes)} minutes successfully applied to the Delay Simulator.`
+      )
     } catch (err) {
-      setError(err.message || 'Could not connect to the backend.')
+      setError(
+        err.message || 'Could not connect to the backend.'
+      )
     } finally {
       setLoading(false)
     }
@@ -105,7 +141,6 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
 
   return (
     <section className="rounded-2xl border border-white/10 bg-[#0b1b2b] p-6 shadow-xl">
-      {/* Header */}
       <div className="mb-5">
         <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400">
           Railway tracking
@@ -120,7 +155,6 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
         </p>
       </div>
 
-      {/* Selected Train */}
       <div className="rounded-xl border border-white/10 bg-[#071321] p-4">
         <p className="text-xs text-slate-500">
           Selected first train
@@ -135,7 +169,6 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
         </p>
       </div>
 
-      {/* Fetch Button */}
       <button
         onClick={fetchLiveStatus}
         disabled={loading || !trainNumber?.trim()}
@@ -144,21 +177,25 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
         {loading ? 'Fetching...' : 'Fetch Live Status →'}
       </button>
 
-      {/* Error Message */}
       {error && (
         <div className="mt-5 rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
           ⚠️ {error}
         </div>
       )}
 
-      {/* Success / Validation Message */}
       {message && (
-        <div className="mt-5 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-300">
+        <div
+          className={`mt-5 rounded-xl border p-4 text-sm ${
+            applied
+              ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-300'
+              : 'border-amber-400/20 bg-amber-400/10 text-amber-200'
+          }`}
+        >
+          {applied ? '✓ ' : '⚠️ '}
           {message}
         </div>
       )}
 
-      {/* Live Train Information */}
       {status && (
         <div className="mt-6 rounded-xl border border-white/10 bg-[#071321] p-5">
           <h3 className="text-lg font-bold text-white">
@@ -169,7 +206,6 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
             Train number: {status.trainNumber || trainNumber}
           </p>
 
-          {/* Running Status and Delay */}
           <div className="mt-5 grid grid-cols-2 gap-5">
             <div>
               <p className="text-xs text-slate-500">
@@ -204,7 +240,6 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
             </div>
           </div>
 
-          {/* Current Location */}
           {status.currentLocation && (
             <div className="mt-5 rounded-xl bg-white/[0.04] p-4">
               <p className="text-xs text-slate-500">
@@ -221,7 +256,6 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
             </div>
           )}
 
-          {/* Tracking Information */}
           <div className="mt-5 space-y-2 text-xs text-slate-400">
             <p>
               Service date: {status.startDate || 'Unavailable'}
@@ -238,10 +272,10 @@ function LiveTrainStatus({ trainNumber, journeyDate, onApplyDelay }) {
         </div>
       )}
 
-      {/* Footer */}
       <p className="mt-5 text-[11px] leading-5 text-slate-500">
-        Live information is provided by RailRadar. Data must be recent,
-        date-matched and actively tracked before it is applied.
+        Live information is provided by RailRadar. Only recent,
+        date-matched information from actively tracked trains is
+        applied to the connection risk calculation.
       </p>
     </section>
   )
